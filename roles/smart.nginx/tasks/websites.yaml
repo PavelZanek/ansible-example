@@ -1,0 +1,65 @@
+---
+- name: Create web configs
+  become: yes
+  template:
+    src: nginx-{{ item.item.project_type }}.conf.j2
+    dest: "/etc/nginx/sites-available/{{ item.item.config_name }}.conf"
+  with_items:
+    - "{{ ssl_exists.results }}"
+  notify:
+    - Restart NGINX
+
+- name: Enable all websites
+  become: yes
+  file:
+    src: "/etc/nginx/sites-available/{{ item.config_name }}.conf"
+    dest: "/etc/nginx/sites-enabled/{{ item.config_name }}.conf"
+    state: link
+  with_items:
+    - "{{ smart_project }}"
+  notify:
+    - Restart NGINX
+
+- name: Create project directories
+  become: yes
+  file:
+    path: "{{ item.project_root }}"
+    state: directory
+    owner: gitdeploy
+    group: web
+    recurse: yes
+    mode: 0775
+  when:
+    - item.git.repo is not defined
+  with_items:
+    - "{{ smart_project }}"
+  tags:
+    - gitable
+
+- name: Create web directories
+  become: yes
+  file:
+    path: "{{ item.document_root }}"
+    state: directory
+    owner: "{{ smart_nginx_user }}"
+    group: "{{ smart_nginx_user }}"
+    recurse: yes
+    mode: 0775
+  when:
+    - item.git.repo is not defined
+  with_items:
+    - "{{ smart_project }}"
+
+- name: Create sample web index
+  become: yes
+  template:
+    src: index.php.j2
+    dest: "{{ item.document_root }}/index.php"
+    owner: "{{ smart_nginx_user }}"
+    group: "{{ smart_nginx_user }}"
+    force: no   #do not owerwrite existing websites
+    mode: 0664
+  when:
+    - item.git.repo is not defined
+  with_items:
+    - "{{ smart_project }}"

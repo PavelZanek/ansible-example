@@ -1,0 +1,11 @@
+[program:horizon-{{ item.config_name | replace ('.','-') }}]
+process_name=%(program_name)s
+command=php{{ item.php_version }} {{ item.project_root }}/current/artisan horizon
+autostart=true
+autorestart=true
+user=gitdeploy
+redirect_stderr=true
+stdout_logfile=/var/log/horizon-{{ item.config_name | replace ('.','-') }}.log
+stdout_logfile_maxbytes=2MB
+logfile_backups=2
+stopwaitsecs={{ smart_horizon_timeout | default(3600)}}

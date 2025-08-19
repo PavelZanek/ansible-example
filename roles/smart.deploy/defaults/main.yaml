@@ -1,0 +1,7 @@
+---
+smart_project_root: /var/www
+smart_php_version: 7.4
+smart_project_type: laravel
+smart_subdomain: www
+smart_document_root: public
+smart_ssl_auth: web

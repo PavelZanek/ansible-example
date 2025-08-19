@@ -1,0 +1,50 @@
+---
+vault:
+  mysql:
+    superuser: "example_mysql_password"
+    example_prod: "example_prod_db_password"
+    example_devel: "example_devel_db_password"
+
+  backblaze:
+    example_vps_backup:
+      key_id: "example_b2_key_id"
+      key: "example_b2_application_key"
+      encrypt_files: "example_encryption_password_files"
+      encrypt_database: "example_encryption_password_db"
+
+  gitlab_secret:
+    example_prod: "example_gitlab_webhook_secret"
+    example_devel: "example_devel_webhook_secret"
+
+  app_key:
+    example_prod: "base64:ExampleAppKeyProduction1234567890="
+    example_devel: "base64:ExampleDevelAppKey1234567890XY="
+
+  sentry:
+    dsn:
+      example_prod: "https://examplekey@sentry.io/1234567"
+      example_devel: "https://examplekey4@sentry.io/1234570"
+
+  mailgun:
+    api:
+      example_prod: "example-mailgun-api-key-production"
+      example_devel: "example-mailgun-api-key-development"
+    smtp:
+      example_prod: "example-mailgun-smtp-password-prod"
+      example_devel: "example-mailgun-smtp-password-devel"
+
+  scaleway:
+    key:
+      example: "example_scaleway_access_key"
+    secret:
+      example: "example_scaleway_secret_key"
+
+  openai:
+    api:
+      example: "sk-example1234567890abcdefghijklmnopqrstuvwxyz"
+
+  recaptcha:
+    site_key:
+      example: "6LeExAmPlE_SiTeKeY_1234567890aBcDeF"
+    site_secret:
+      example: "6LeExAmPlE_SeCrEtKeY_1234567890aBcDeF"

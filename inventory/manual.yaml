@@ -1,0 +1,12 @@
+all:
+  children:
+    example:
+      hosts:
+        vps.example.com:
+    tag_database: { }
+    tag_redis: { }
+    tag_universal:
+      hosts:
+        vps.example.com: { }
+    tag_webserver: { }
+    ungrouped: { }

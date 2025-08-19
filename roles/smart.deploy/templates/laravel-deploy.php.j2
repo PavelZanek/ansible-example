@@ -1,0 +1,57 @@
+<?php
+namespace Deployer;
+
+require 'recipe/laravel.php';
+{% include 'all-deploy.php.j2' %}
+
+// Custom Laravel tasks
+{% raw %}
+desc('Generate .env from .env.example and known secrets (env variables)');
+task('deploy:env', function () {
+    if (!test('[ -f {{release_path}}/.env.example ]')) {
+        warning('.env.example doesn\'t exist. Skipping.');
+        return;
+    }
+    if (has('previous_release')) {
+        if (test('[ -f {{previous_release}}/.env.example ]') && test('[ -f {{release_path}}/.env.example ]')) {
+            // If .env.example is unchanged - exit
+            $shaRelease = run("sha1sum {{release_path}}/.env.example | cut -d ' ' -f 1");
+            $shaPrevious = run("sha1sum {{previous_release}}/.env.example | cut -d ' ' -f 1");
+            if ($shaRelease === $shaPrevious) {
+                $release = (int)run("wc -l {{release_path}}/.env.example | cut -d ' ' -f 1");
+                $shared = (int)run("wc -l {{deploy_path}}/shared/.env | cut -d ' ' -f 1");
+                // .env in shared has same number of lines -> they probably has same base
+                if ($release === $shared) return;
+            }
+        }
+    }
+    info('.env created from .env.example');
+    run('cp {{release_path}}/.env.example {{deploy_path}}/shared/.env');
+    $var = get('env');
+    foreach($var as $key=>$val) {
+      run('sed -i "s/^[#]*'.$key.'=.*/'.$key.'='.str_replace('/','\/',$val).'/" {{deploy_path}}/shared/.env');
+    }
+});
+after('deploy:update_code', 'deploy:env');
+
+desc('Execute artisan horizon:publish');
+task('artisan:horizon:publish', artisan('horizon:publish'));
+
+desc('Execute artisan telescope:publish');
+task('artisan:telescope:publish', artisan('telescope:publish'));
+{% endraw %}
+
+// [Optional] if deploy fails automatically unlock.
+after('deploy:failed', 'deploy:unlock');
+
+// Migrate database before symlink new release.
+before('deploy:symlink', 'artisan:migrate');
+
+{% if (item.features.telescope is defined) and item.features.telescope %}
+after('deploy:symlink', 'artisan:telescope:publish');
+{% endif %}
+{% if (item.features.horizon is defined) and item.features.horizon %}
+// Terminate (re-read) Horizon after symlink points to new release
+after('deploy:symlink', 'artisan:horizon:publish');
+after('deploy:symlink', 'artisan:horizon:terminate');
+{% endif %}

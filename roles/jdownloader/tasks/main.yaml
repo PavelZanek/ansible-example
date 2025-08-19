@@ -1,0 +1,68 @@
+---
+- name: Add the user jdownloader
+  user:
+    name: jdownloader
+    state: present
+
+- name: Install OpenJDK JRE
+  package:
+    state: present
+    name:
+      - openjdk-11-jre-headless
+
+- name: Creates directory for app
+  file:
+    path: /home/jdownloader/app
+    state: directory
+    owner: jdownloader
+    group: jdownloader
+
+- name: Creates directory for cfg
+  file:
+    path: /home/jdownloader/appcfg
+    state: directory
+    owner: jdownloader
+    group: jdownloader
+
+- name: Creates directory for downloads
+  file:
+    path: /home/jdownloader/download
+    state: directory
+    owner: jdownloader
+    group: jdownloader
+
+- name: Download JDownloader
+  get_url:
+    url: http://installer.jdownloader.org/JDownloader.jar
+    dest: /home/jdownloader/app/JDownloader.jar
+  tags:
+    - login
+
+- name: Run JDownloader - first run
+  become: yes
+  become_user: jdownloader
+  shell: /bin/java -jar JDownloader.jar -norestart
+  args:
+    chdir: /home/jdownloader/app
+
+- name: Generate login file
+  template:
+    src: "account.json.j2"
+    dest: "/home/jdownloader/app/cfg/org.jdownloader.api.myjdownloader.MyJDownloaderSettings.json"
+    owner: jdownloader
+    group: jdownloader
+  tags:
+    - login
+
+- name: Set owner of app to jdownloder
+  file:
+    path: /home/jdownloader/app
+    state: directory
+    owner: jdownloader
+    group: jdownloader
+    recurse: yes
+
+- name: Generate service file
+  template:
+    src: "service.j2"
+    dest: "/etc/systemd/system/jdownloader.service"

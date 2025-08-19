@@ -1,0 +1,84 @@
+---
+- name: Ensure Restic is installed
+  package:
+    name: restic
+    state: present
+
+- name: Create restic directory
+  file:
+    path: "/root/restic/"
+    state: directory
+    owner: root
+    group: root
+    mode: '755'
+
+# - name: Get all directories to backup ({{ backup_type }})
+#   set_fact:
+#     backup_dir: "{{ [smart_project_root] }}"
+#   when: backup_type == 'files'
+
+# - name: Create file with credentials ({{ backup_type }})
+#   template:
+#     src: restic_settings.txt.j2
+#     dest: /root/.secrets/restic_{{ backup_type }}.sh
+#     mode: '700'
+#     owner: 'root'
+
+# - name: Create universal script for mounting
+#   template:
+#     src: mount_backup.sh.j2
+#     dest: /root/restic/mount_backup.sh
+#     mode: '700'
+#     owner: 'root'
+
+# - name: Create script for complete restore
+#   template:
+#     src: restore_latest.sh.j2
+#     dest: /root/restic/restore_latest.sh
+#     mode: '700'
+#     owner: 'root'
+
+# - name: Check if backup respository is init ({{ backup_type }})
+#   shell: source /root/.secrets/restic_{{ backup_type }}.sh && restic snapshots
+#   args:
+#     executable: /bin/bash
+#   ignore_errors: yes
+#   register: files_init
+
+# - name: Init backup repository ({{ backup_type }})
+#   shell: source /root/.secrets/restic_{{ backup_type }}.sh && restic init
+#   args:
+#     executable: /bin/bash
+#   when:
+#     - files_init.failed
+
+# - name: Create list for backup ({{ backup_type }})
+#   copy:
+#     content: "{{ backup_dir | join('\n') }}"
+#     dest: /root/restic/files.txt
+#     mode: '644'
+#     owner: 'root'
+#   when: backup_type == 'files'
+
+# - name: Create exclude list for backup ({{ backup_type }})
+#   copy:
+#     content: "{{ smart_backup.files.exclude | default([]) | join('\n') }}"
+#     dest: /root/restic/files_exclude.txt
+#     mode: '644'
+#     owner: 'root'
+#   when: backup_type == 'files'
+
+# # todo customize cleaning policy
+# - name: Create backup script ({{ backup_type }})
+#   template:
+#     src: backup-{{ backup_type }}.sh.j2
+#     dest: /root/restic/backup_{{ backup_type }}.sh
+#     mode: '700'
+#     owner: 'root'
+
+# - name: Set cron for Restic ({{ backup_type }})
+#   cron:
+#     name: "Backup {{ backup_type }} via Restic"
+#     minute: "{{ smart_backup[backup_type].cron.minute }}"
+#     hour: "{{ smart_backup[backup_type].cron.hour }}"
+#     job: "/root/restic/backup_{{ backup_type }}.sh > /dev/null 2>&1"

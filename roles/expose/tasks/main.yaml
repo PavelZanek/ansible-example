@@ -1,0 +1,44 @@
+---
+- name: Install expose globally
+  become: yes
+  become_user: gitdeploy
+  composer:
+    command: require
+    global_command: yes
+    ignore_platform_reqs: yes
+    arguments: beyondcode/expose
+  when:
+    - smart_expose is defined
+
+- name: Enter sharedexpose token
+  become: yes
+  become_user: gitdeploy
+  # TODO is it possible to run multiple expose with different tokens?
+  shell: "php7.4 /home/gitdeploy/.config/composer/vendor/beyondcode/expose/builds/expose token {{ item.token }}"
+  with_items:
+    - "{{ smart_expose }}"
+  when:
+    - smart_expose is defined
+
+- name: Set expose supervisor
+  template:
+    src: "expose-supervisor.conf.j2"
+    dest: "/etc/supervisor/conf.d/expose-{{ item.subdomain }}.conf"
+  with_items:
+    - "{{ smart_expose }}"
+  notify:
+    - Reread supervisor
+
+- name: Upload cron check
+  template:
+    src: "expose-cron.sh.j2"
+    dest: "/home/gitdeploy/expose-check.sh"
+    owner: gitdeploy
+    mode: 755
+
+- name: Setup cron for expose checks
+  become: yes
+  cron:
+    name: "Check if expose is running"
+    minute: "*/15"
+    job: /home/gitdeploy/expose-check.sh

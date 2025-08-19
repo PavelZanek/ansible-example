@@ -1,0 +1,5 @@
+#! /bin/bash
+# Setup bucket and credentials
+source /root/.secrets/restic_$1.sh
+# Mount backups
+restic mount --allow-other /mnt/restic

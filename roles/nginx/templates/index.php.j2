@@ -1,0 +1,3 @@
+<?php
+// Managed by Ansible
+echo "{{ item.subdomain | default(smart_subdomain)}}.{{ item.domain }} is running PHP ".phpversion();

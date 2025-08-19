@@ -1,0 +1,38 @@
+#! /bin/bash
+#This will run Restic file backups and remove snapshots according to a policy
+
+# Define a timestamp function
+timestamp() {
+  date "+%b %d %Y %T %Z"
+}
+
+# insert timestamp into log
+printf "\n\n"
+echo "*******************************************************************************" | tee -a /var/log/restic.log
+echo "$(timestamp): File backup started" | tee -a /var/log/restic.log
+
+printf "\n" | tee -a /var/log/restic.log
+echo "*** Backup ***" | tee -a /var/log/restic.log
+
+# Setup bucket and credentials
+source /root/.secrets/restic_files.sh
+# Run Backups
+restic backup --files-from /root/restic/files.txt --exclude-file /root/restic/files_exclude.txt --tag cron | tee -a /var/log/restic.log
+
+printf "\n" | tee -a /var/log/restic.log
+echo "*** Remove snapshots according policy ***" | tee -a /var/log/restic.log
+
+# Remove snapshots according to policy
+restic forget --keep-hourly {{ smart_backup[backup_type].keep.hourly | default(0) }} --keep-daily {{ smart_backup[backup_type].keep.daily | default(0) }} --keep-weekly {{ smart_backup[backup_type].keep.weekly | default(0) }} --keep-monthly {{ smart_backup[backup_type].keep.monthly | default(0) }} --keep-yearly {{ smart_backup[backup_type].keep.yearly | default(0) }} | tee -a /var/log/restic.log
+
+printf "\n" | tee -a /var/log/restic.log
+# echo "*** Check for errors ***" | tee -a /var/log/restic.log
+
+# Check the repository for errors
+# restic check | tee -a /var/log/restic.log
+# TODO Proper check --read-data
+
+# insert timestamp into log
+printf "\n\n"
+echo "*******************************************************************************" | tee -a /var/log/restic.log
+echo "$(timestamp): File backup finished" | tee -a /var/log/restic.log

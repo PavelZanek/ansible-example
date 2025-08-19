@@ -1,0 +1,11 @@
+- import_tasks: install.yaml
+  tags:
+    - setup
+
+- import_tasks: configure.yaml
+  tags:
+    - configure
+
+- import_tasks: install-php.yaml
+  tags:
+    - setup

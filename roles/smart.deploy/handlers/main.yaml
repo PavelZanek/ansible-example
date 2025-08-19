@@ -1,0 +1,11 @@
+---
+- name: Restart webhook
+  become: yes
+  service:
+    state: restarted
+    name: webhook
+    enabled: true
+
+- name: Reread supervisor
+  become: yes
+  shell: supervisorctl reread && supervisorctl update

@@ -1,0 +1,62 @@
+{% if item.stat.exists == true %}
+server {
+    listen 80;
+    server_name {{ item.item.domain_alias | join(' ') }};
+    return 301 https://{{ item.item.canonical }}$request_uri;
+}
+{% endif %}
+server {
+    {% if item.stat.exists == true %}
+    listen 443 ssl http2;
+    {% else %}
+    listen 80;
+    {% endif %}
+
+    server_name {{ item.item.domain_alias | join(' ') }};
+
+    if ($host != '{{ item.item.canonical }}') {
+        return 301 $scheme://{{ item.item.canonical }}$uri;
+    }
+
+    root {{ item.item.document_root }};
+
+    {% if item.stat.exists == true %}
+    ssl_certificate /etc/letsencrypt/live/{{ item.item.config_name }}/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/{{ item.item.config_name }}/privkey.pem;
+    include /etc/letsencrypt/options-ssl-nginx.conf;
+    ssl_dhparam /etc/letsencrypt/ssl-dhparams.pem;
+    {% endif %}
+
+    add_header X-Frame-Options "SAMEORIGIN";
+    add_header X-XSS-Protection "1; mode=block";
+    add_header X-Content-Type-Options "nosniff";
+
+    index index.php index.html index.htm;
+
+    charset utf-8;
+
+    location / {
+        try_files $uri $uri/ /index.php?$query_string;
+    }
+
+    location ~* \.php$ {
+        try_files $uri /index.php?$query_string;
+        {% if ansible_os_family == 'RedHat' %}
+        fastcgi_pass unix:/var/opt/remi/php{{ item.item.php_version | replace('.','') }}/run/php-fpm/php-fpm.sock;
+        {% else %}
+        fastcgi_pass unix:/var/run/php/php{{ item.item.php_version }}-fpm.sock;
+        {% endif %}
+        include         fastcgi_params;
+        fastcgi_param   SCRIPT_FILENAME    $document_root$fastcgi_script_name;
+        fastcgi_param   SCRIPT_NAME        $fastcgi_script_name;
+    }
+
+    location = /favicon.ico { access_log off; log_not_found off; }
+    location = /robots.txt  { access_log off; log_not_found off; }
+
+    error_page 404 /index.php;
+
+    location ~ /\.(?!well-known).* {
+        deny all;
+    }
+}

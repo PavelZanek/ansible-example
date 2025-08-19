@@ -1,0 +1,90 @@
+---
+- name: Install PIP package for MySQL
+  pip:
+    name:
+      - pymysql
+    state: present
+    executable: pip3
+
+- name: Add MariaDB repository key to the system
+  apt_key:
+      keyserver: keyserver.ubuntu.com
+      id: F1656F24C74CD1D8
+  when: ansible_architecture != "armv7l"
+
+- name: Add MariaDB repository
+  apt_repository:
+    repo: deb http://{{ mariadb_mirror }}/mariadb/repo/{{ mariadb_version }}/{{ ansible_distribution|lower|regex_replace('redhat', 'rhel')|regex_replace('oraclelinux', 'centos') }} {{ ansible_distribution_release }} main
+    state: present
+  when: ansible_architecture != "armv7l"
+
+- name: Install MariaDB
+  become: yes
+  package:
+    state: present
+    name: mariadb-server
+
+- name: Install mydumper
+  become: yes
+  package:
+    state: present
+    name: mydumper
+
+- name: Get list of databases
+  set_fact:
+    databases: "{{ databases | default([]) | union(item.mysql.database) }}"
+  when: item.mysql.database is defined
+  with_items:
+    - "{{ smart_project }}"
+
+- name: Create all databases
+  mysql_db:
+    name: "{{ databases }}"
+    state: present
+    login_unix_socket: /var/run/mysqld/mysqld.sock
+  when:
+    - databases is defined
+
+- name: Create database users
+  mysql_user:
+    name: "{{ item.mysql.user }}"
+    host: "%"
+    password: "{{ item.mysql.password }}"
+    state: present
+    update_password: on_create
+    login_unix_socket: /var/run/mysqld/mysqld.sock
+  when: item.mysql.database is defined
+  register: mysql_user_result
+  with_items:
+    - "{{ smart_project }}"
+
+- name: Dump created users
+  debug:
+    msg: "{{ mysql_user_result }}"
+
+- name: Assign permissions to database
+  mysql_user:
+    name: "{{ item.mysql.user }}"
+    host: "%"
+    priv: "{{ item.mysql.database | join('.*:ALL/') }}.*:ALL"
+    state: present
+    append_privs: yes
+    login_unix_socket: /var/run/mysqld/mysqld.sock
+  when: item.mysql.database is defined
+  with_items:
+    - "{{ smart_project }}"
+
+
+- name: Create database superuser
+  mysql_user:
+    name: "{{ smart_mysql_user }}"
+    host: "%"
+    password: "{{ smart_mysql_pass }}"
+    priv: "*.*:ALL,GRANT"
+    state: present
+    update_password: on_create
+    append_privs: yes
+    login_unix_socket: /var/run/mysqld/mysqld.sock
+  when:
+    - smart_mysql_user is defined
+    - smart_mysql_pass is defined

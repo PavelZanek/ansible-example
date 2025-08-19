@@ -1,0 +1,68 @@
+---
+- name: Dump vault
+  debug:
+    msg: "{{ vault }}"
+  tags:
+    - always
+
+- name: Generate missing values from default to TMP
+  set_fact:
+    smart_project_tmp: "{{ smart_project_tmp | default([]) | union([item|combine({
+    'project_root': (item.project_root | default(smart_project_root)) +'/'+ item.domain + '/' + (item.subdomain | default(smart_subdomain)),
+    'document_root': (item.project_root | default(smart_project_root)) +'/'+ item.domain + '/' + (item.subdomain | default(smart_subdomain)) + '/current/' + (item.document_root | default(smart_document_root)),
+    'config_name': (item.subdomain | default('') != '') | ternary( item.subdomain | default('') + '.', '') + item.domain,
+    'domain_alias': (item.subdomain | default('') != '') | ternary([ item.subdomain | default('') + '.' + item.domain], [ item.domain ,'www.'+ item.domain]) | union(item.alias | default([])),
+    'php_version': (item.php_version | default(smart_php_version)),
+    'ssl_auth': (item.ssl_auth | default(smart_ssl_auth)),
+    'canonical': (item.subdomain | default(item.canonical_prefix) | default(smart_canonical_prefix) != '') | ternary( item.subdomain | default(item.canonical_prefix) | default(smart_canonical_prefix) + '.', '') + item.domain,
+    'project_type': (item.project_type | default(smart_project_type)),
+    'git': (item.git | default('') != '') | ternary((item.git | default([]) | combine({'branch': item.git.branch | default('master')})), omit),
+    'mysql': (item.mysql | default('') != '') | ternary((item.mysql | default([]) | combine({'password': item.mysql.password | default(lookup('password', '/dev/null length=20 chars=ascii_letters,digits')) })), omit),
+    'env': (item.env | default({}) | length > 0) | ternary(item.env | default({}) | dict2items, omit),
+    })]) }}"
+  with_items: '{{smart_project}}'
+  tags:
+    - always
+
+- name: Assign TMP to smart_projects
+  set_fact:
+    smart_project: "{{ smart_project_tmp }}"
+  tags:
+    - always
+
+- name: Dump smart_projects
+  debug:
+    msg: "{{ smart_project }}"
+  tags:
+    - always
+
+- name: Generate deploy keys
+  set_fact:
+    smart_deploy_keys: "{{ smart_deploy_keys | default([]) | union([item.git.ssh_key]) | unique() }}"
+  when: item.git.ssh_key is defined
+  with_items: '{{smart_project}}'
+  tags:
+    - always
+
+- name: Dump deploy keys
+  debug:
+    msg: "{{ smart_deploy_keys }}"
+  tags:
+    - always
+
+- name: Generate DNS authorization keys
+  set_fact:
+    smart_dns_keys: "{{ smart_dns_keys | default([]) | union([item.ssl_auth]) | unique() }}"
+  when:
+    - item.ssl_auth is defined
+    - item.ssl_auth is match("dns*")
+  with_items: '{{ smart_project }}'
+  tags:
+    - always
+
+- name: Dump deploy keys
+  debug:
+    msg: "{{ smart_dns_keys }}"
+  tags:
+    - always
+

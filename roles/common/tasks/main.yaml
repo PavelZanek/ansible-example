@@ -1,0 +1,72 @@
+---
+- name: Install basic packages
+  package:
+    state: present
+    name:
+      - mc
+      - nano
+      - curl
+      - wget
+      - unzip
+      - ufw
+      - python3
+      - python3-pip
+      - acl # enables become_user
+      - supervisor
+      - snapd
+      - fail2ban
+      - npm
+    update_cache: yes
+
+- name: Enable and start supervisor
+  become: yes
+  service:
+    state: started
+    name: supervisor
+    enabled: true
+
+- name: Allow SSH port on firewall
+  ufw:
+    rule: limit
+    port: ssh
+    comment: Access via SSH (never delete!)
+
+- name: Enable firewall
+  ufw:
+    state: enabled
+
+- name: Set additional UFW rules
+  ufw:
+    rule: allow
+    port: "{{ item.port }}"
+    src: "{{ item.src }}"
+    comment: "{{ item.comment }}"
+  with_items:
+    - "{{ ufw_rules }}"
+  when: ufw_rules is defined
+
+- name: Disable root login
+  lineinfile:
+    state: present
+    path: "/etc/ssh/sshd_config"
+    regexp: '^[#]*PermitRootLogin'
+    line: PermitRootLogin no
+  when: ansible_user != 'root'
+  notify: Restart SSHd
+
+- name: Disable password login (use SSH key only)
+  lineinfile:
+    state: present
+    path: "/etc/ssh/sshd_config"
+    regexp: '^[#]*PasswordAuthentication'
+    line: PasswordAuthentication no
+  notify: Restart SSHd
+
+- name: Generate locale en_US.UTF-8
+  locale_gen:
+    name: en_US.UTF-8
+    state: present
+
+- name: Set locale to en_US
+  command: update-locale LANG=en_US.UTF-8
+

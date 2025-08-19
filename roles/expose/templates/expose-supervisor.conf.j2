@@ -1,0 +1,6 @@
+[program:expose-{{ item.subdomain }}]
+process_name=%(program_name)s
+command=sudo -u gitdeploy -H php7.4 /home/gitdeploy/.config/composer/vendor/beyondcode/expose/builds/expose share {{ item.local }} --subdomain={{ item.subdomain }}
+autostart=true
+autorestart=true
+user=root

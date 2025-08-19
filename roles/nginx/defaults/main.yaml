@@ -1,0 +1,5 @@
+---
+smart_max_upload_filesize: 2048M
+basic_php_extensions: [ 'common','fpm','gd','gmagick','cli','curl','ldap','bcmath',
+                        'mbstring', 'xml','mysql','redis','http','imap','imagick',
+                        'oauth','xmlrpc','zip','raphf','intl' ]

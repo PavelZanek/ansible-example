@@ -1,0 +1,163 @@
+---
+ansible_user: root
+ansible_ssh_private_key_file: ~/.ssh/id_rsa_example_vps
+
+swap_file_state: present
+
+smart_install_php_versions: [ '8.3' ]
+smart_php_version: 8.3
+smart_project_root: /var/www
+smart_project_type: laravel
+smart_subdomain: www
+smart_document_root: public
+smart_ssl_auth: web
+smart_canonical_prefix: ''  # '' or 'www'  - redirect domain to www or non-www version
+smart_smtp_host: smtp.eu.mailgun.org
+smart_smtp_port: 587
+
+smart_webhook_domain: webhook.example.com
+smart_webhook_ssl_auth: dns-cloudflare-example
+
+smart_tools_domain: phpmyadmin.example.com
+smart_tools_ssl_auth: dns-cloudflare-example
+smart_tools: ['adminer','phpmyadmin']
+
+smart_mysql_user: example_user
+smart_mysql_pass: "{{ vault.mysql.superuser }}"
+
+smart_skip_deploy_key: true
+
+smart_backup:
+   files:
+     path: b2:example-backup-bucket:/files  # bucket:/folder ... b2 support only now :-)
+     key_id: "{{ vault.backblaze.example_vps_backup.key_id }}"
+     key: "{{ vault.backblaze.example_vps_backup.key }}"
+     encrypt: "{{ vault.backblaze.example_vps_backup.encrypt_files }}"
+     exclude:
+       - '*.log'
+       - '.git'
+       - '/var/www/*/*/current'
+       - '/var/www/*/*/releases'
+       - '/var/www/*/*/.dep'
+     #include:   # TODO not supported yet
+     # - slozka1
+     # - slozka2
+     cron:
+       hour: '*/4'
+       minute: '0'
+     keep:
+       hourly: 6
+       daily: 7
+       weekly: 4
+       monthly: 12
+       yearly: 1
+
+   database:
+     directory: /root/db_backup
+     path: b2:example-backup-bucket:/database  # bucket:/folder ... b2 support only now :-)
+     key_id: "{{ vault.backblaze.example_vps_backup.key_id }}"
+     key: "{{ vault.backblaze.example_vps_backup.key }}"
+     encrypt: "{{ vault.backblaze.example_vps_backup.encrypt_database }}"
+     cron:
+       hour: '0'
+       minute: '5'
+     keep:
+       daily: 7
+       weekly: 4
+       monthly: 12
+       yearly: 1
+
+
+smart_project:
+
+  # example.com
+  - domain: example.com
+    canonical_prefix: 'www'
+    mysql:
+      user: examplecom_production
+      password: "{{ vault.mysql.examplecom_prod }}"
+      database:
+        - examplecom_production_database
+    git:
+      repo: git@gitlab.com:example.com/example.com-website.git
+      ssh_key: example_deploy
+      branch: master
+      secret: "{{ vault.gitlab_secret.examplecom_prod }}"
+    features:
+      cron: yes
+      horizon: yes
+      npm: yes
+    env:
+      APP_NAME: "Example.com"
+      APP_ENV: "production"
+      APP_KEY: "{{ vault.app_key.examplecom_prod }}"
+      APP_URL: "https://www.example.com"
+      HORIZON_PREFIX: 'examplecom-production_horizon'
+      SESSION_DOMAIN: 'www.example.com'
+      SENTRY_LARAVEL_DSN: "{{ vault.sentry.dsn.examplecom_prod }}"
+      MAIL_MAILER: mailgun
+      MAILGUN_DOMAIN: mg.example.com
+      MAILGUN_SECRET: "{{ vault.mailgun.api.examplecom_prod }}"
+      MAIL_USERNAME: postmaster@mg.example.com
+      MAIL_FROM_ADDRESS: info@example.com
+      SCALEWAY_KEY: "{{ vault.scaleway.key.examplecom }}"
+      SCALEWAY_SECRET: "{{ vault.scaleway.secret.examplecom }}"
+      SCALEWAY_REGION: "pl-waw"
+      SCALEWAY_BUCKET_PRIVATE: "example-com-production-private"
+      SCALEWAY_BUCKET_PUBLIC: "example-com-production-public"
+      SCALEWAY_ENDPOINT: "https://s3.pl-waw.scw.cloud"
+      OPENAI_API_KEY: "{{ vault.openai.api.examplecom }}"
+      OPENAI_IS_ACTIVE: true
+      RECAPTCHA_SITE_KEY: "{{ vault.recaptcha.site_key.examplecom }}"
+      RECAPTCHA_SITE_SECRET: "{{ vault.recaptcha.site_secret.examplecom }}"
+    project_type: laravel
+    ssl_auth: dns-cloudflare-example
+    smtp:
+      user: postmaster@mg.example.com
+      password: "{{ vault.mailgun.smtp.examplecom_prod }}"
+
+  # development.example.com
+  - domain: example.com
+    subdomain: development
+    mysql:
+      user: examplecom_development
+      password: "{{ vault.mysql.examplecom_devel }}"
+      database:
+        - examplecom_development_database
+    git:
+      repo: git@gitlab.com:example.com/example.com-website.git
+      ssh_key: example_deploy
+      branch: development
+      secret: "{{ vault.gitlab_secret.examplecom_devel }}"
+    features:
+      cron: yes
+      horizon: yes
+      npm: yes
+    env:
+      APP_NAME: "Example.com"
+      APP_ENV: "production"
+      APP_KEY: "{{ vault.app_key.examplecom_devel }}"
+      APP_URL: "https://development.example.com"
+      HORIZON_PREFIX: 'examplecom-development_horizon'
+      SESSION_DOMAIN: 'development.example.com'
+      SENTRY_LARAVEL_DSN: "{{ vault.sentry.dsn.examplecom_devel }}"
+      MAIL_MAILER: mailgun
+      MAILGUN_DOMAIN: mg.example.com
+      MAILGUN_SECRET: "{{ vault.mailgun.api.examplecom_devel }}"
+      MAIL_USERNAME: postmaster@mg.example.com
+      MAIL_FROM_ADDRESS: info@example.com
+      SCALEWAY_KEY: "{{ vault.scaleway.key.examplecom }}"
+      SCALEWAY_SECRET: "{{ vault.scaleway.secret.examplecom }}"
+      SCALEWAY_REGION: "pl-waw"
+      SCALEWAY_BUCKET_PRIVATE: "example-com-development-private"
+      SCALEWAY_BUCKET_PUBLIC: "example-com-development-public"
+      SCALEWAY_ENDPOINT: "https://s3.pl-waw.scw.cloud"
+      OPENAI_API_KEY: "{{ vault.openai.api.examplecom }}"
+      OPENAI_IS_ACTIVE: false
+      RECAPTCHA_SITE_KEY: "{{ vault.recaptcha.site_key.examplecom }}"
+      RECAPTCHA_SITE_SECRET: "{{ vault.recaptcha.site_secret.examplecom }}"
+    project_type: laravel
+    ssl_auth: dns-cloudflare-example
+    smtp:
+      user: postmaster@mg.example.com
+      password: "{{ vault.mailgun.smtp.examplecom_devel }}"

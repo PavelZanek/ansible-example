@@ -1,0 +1,55 @@
+---
+- name: Add PHP PPA repository
+  apt_repository:
+    repo: ppa:ondrej/php
+
+- name: Install PHP versions (need it for Composer)
+  become: yes
+  package:
+    state: present
+    name:
+      - php{{ smart_php_version }}-cli
+
+- name: Check that composer exists
+  stat:
+    path: /usr/local/bin/composer
+  register: composer_result
+
+- name: "Download some version of Composer (maybe not the newest)"
+  get_url:
+    url: https://raw.githubusercontent.com/composer/getcomposer.org/76a7060ccb93902cd7576b67264ad91c8a2700e2/web/installer
+    dest: /root/installer
+  when: composer_result.stat.exists == false
+
+- name: "Install Composer to /usr/local/bin"
+  shell: "cd /root && php installer --install-dir=/usr/local/bin --filename=composer --quiet"
+  when: composer_result.stat.exists == false
+
+- name: Remove installer
+  file:
+    path: /root/installer
+    state: absent
+  when: composer_result.stat.exists == false
+
+#- name: Update Composer to the newset version
+#  shell: "composer self-update"
+#  ignore_errors: yes
+
+- name: Check that deployer exists
+  stat:
+    path: /usr/local/bin/dep
+  register: deployer_result
+
+- name: "Download some version of Deployer (maybe not the newest)"
+  get_url:
+    url: https://deployer.org/releases/v7.0.0-beta.20/deployer.phar
+    dest: /usr/local/bin/dep
+  when: deployer_result.stat.exists == false
+
+- name: "Set correct permissions to Deployer"
+  file:
+    path: /usr/local/bin/dep
+    mode: 0755
+
+#- name: "Update Deployer to the newest version"
+#  shell: "dep self-update --pre"

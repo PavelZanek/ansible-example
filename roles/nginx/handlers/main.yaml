@@ -1,0 +1,15 @@
+---
+- name: Restart NGINX
+  become: yes
+  service:
+    state: reloaded
+    name: nginx
+    enabled: true
+
+- name: Restart PHP-FPM
+  become: yes
+  service:
+    state: restarted
+    name: "php{{ item }}-fpm"
+    enabled: true
+  with_items: "{{ smart_install_php_versions }}"

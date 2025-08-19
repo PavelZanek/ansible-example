@@ -1,0 +1,16 @@
+---
+- name: Install CIFS utils (need for Samba)
+  package:
+    state: present
+    name:
+      - cifs-utils
+
+- name: Mount network share
+  mount:
+    src: //media.example.com/{{ item }}
+    path: /mnt/{{ item }}
+    fstype: cifs
+    opts: 'iocharset=utf8,guest,uid=1000,noperm,nofail'
+    state: mounted
+  with_items:
+    - SEAGATE_6TB

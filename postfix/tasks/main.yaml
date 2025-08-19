@@ -1,0 +1,27 @@
+---
+- name: Install Postfix
+  package:
+    state: present
+    name: postfix
+
+- name: Set SMTP passwords for all domain
+  lineinfile:
+    path: /etc/postfix/smtp_sasl_passwd
+    line: '@{{ item.domain }} {{ item.smtp.user }}:{{ item.smtp.password }}'
+    create: yes
+  when: item.smtp is defined
+  with_items: "{{ smart_project }}"
+  notify:
+    - Reload password
+    - Restart Postfix
+
+- name: Set SMTP relay for all domain
+  lineinfile:
+    path: /etc/postfix/sender_relay
+    line: '@{{ item.domain }} [{{ item.smtp.host | default(smart_smtp_host) }}]:{{ item.smtp.port | default(smart_smtp_port) }}'
+    create: yes
+  when: item.smtp is defined
+  with_items: "{{ smart_project }}"
+  notify:
+    - Reload relay
+    - Restart Postfix

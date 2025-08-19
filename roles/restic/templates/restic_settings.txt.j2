@@ -1,0 +1,5 @@
+#!/bin/bash
+export RESTIC_REPOSITORY="{{ smart_backup[backup_type].path }}"
+export B2_ACCOUNT_ID="{{ smart_backup[backup_type].key_id }}"
+export B2_ACCOUNT_KEY="{{ smart_backup[backup_type].key }}"
+export RESTIC_PASSWORD="{{ smart_backup[backup_type].encrypt }}"

@@ -1,0 +1,5 @@
+#!/bin/bash
+# Change to the project directory
+cd $1
+# Run Deployer
+sudo -u gitdeploy -H GIT_SSH_COMMAND="/usr/bin/ssh -i /home/gitdeploy/.ssh/$2" /usr/bin/php /usr/local/bin/dep deploy

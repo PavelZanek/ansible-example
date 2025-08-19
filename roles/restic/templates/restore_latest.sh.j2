@@ -1,0 +1,20 @@
+#! /bin/bash
+read -r -p "This will **OVERWRITE** some current files and database. Are you sure? [y/N] " response
+if [[ "$response" =~ ^([yY][eE][sS]|[yY])$ ]]
+then
+    echo "OK. Let's do it..."
+else
+    exit
+fi
+
+# Files
+source /root/.secrets/restic_files.sh
+restic restore latest --target /
+
+# Database
+rm {{ smart_backup.database.directory }}/*
+source /root/.secrets/restic_database.sh
+restic restore latest --target /
+
+# Import
+myloader -d {{ smart_backup.database.directory }} -o -v 3

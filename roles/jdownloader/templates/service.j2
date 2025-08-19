@@ -1,0 +1,14 @@
+[Unit]
+Description=JDownloader
+Wants=network.target
+After=network.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/java -jar /home/jdownloader/app/JDownloader.jar
+PIDFile=/home/jdownloader/app/jdownloader/JDownloader.pid
+User=jdownloader
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target

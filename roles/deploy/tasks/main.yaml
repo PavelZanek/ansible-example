@@ -1,0 +1,67 @@
+---
+- name: Ensure group "web" exists
+  group:
+    name: web
+    state: present
+
+- name: Add the user gitdeploy
+  user:
+    name: gitdeploy
+    state: present
+    group: web
+    groups: web
+
+- name: Creates directory
+  file:
+    path: /home/gitdeploy/scripts
+    state: directory
+    owner: gitdeploy
+    group: web
+
+- name: Creates directory
+  file:
+    path: /home/gitdeploy/.ssh
+    state: directory
+    mode: '0700'
+    owner: gitdeploy
+    group: web
+
+- name: Gitdeploy can reload PHP-FPM (after deploy)
+  lineinfile:
+    state: present
+    path: "/etc/sudoers"
+    line: "gitdeploy ALL=(root) NOPASSWD: /etc/init.d/php{{ item }}-fpm"
+  with_items:
+    - "{{ smart_install_php_versions }}"
+
+- name: Install webhook package (non ARM)
+  snap:
+    name:
+      - webhook
+  when: ansible_architecture != 'armv7l'
+
+- name: Install webhook package (ARM)
+  package:
+    state: present
+    name: webhook
+  when: ansible_architecture == 'armv7l'
+
+- name: Create webhook service
+  template:
+    src: webhook.service.j2
+    dest: /lib/systemd/system/webhook.service
+    mode: '644'
+
+- name: Upload universal deploy script
+  template:
+    src: deployer.sh.j2
+    dest: /home/gitdeploy/deployer.sh
+    mode: '755'
+    owner: gitdeploy
+    group: web
+
+- name: Enable and start webhook
+  service:
+    state: started
+    name: webhook
+    enabled: true

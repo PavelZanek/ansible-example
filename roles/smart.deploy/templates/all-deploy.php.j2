@@ -1,0 +1,92 @@
+require 'contrib/sentry.php';
+require 'contrib/npm.php';
+
+// Project name
+set('application', '{{ item.config_name }}');
+
+// Project repository
+set('repository', '{{ item.git.repo }}');
+set('branch', '{{ item.git.branch }}');
+
+// Keep releases
+set('keep_releases', {{ item.deployer.keep_releases | default(100) }});
+// Composer 2 deprecated option
+set('composer_options', '--verbose --prefer-dist --no-progress --no-interaction --no-dev --optimize-autoloader --ignore-platform-reqs');
+
+set('allow_anonymous_stats', false);
+
+// Hosts
+localhost()
+    ->set('deploy_path', '{{ item.project_root }}');
+
+// Variables .env
+set('env', [
+{% if item.project_type == 'laravel' %}
+    'DB_USERNAME' => '{{ item.mysql.user }}',
+    'DB_PASSWORD' => '{{ item.mysql.password }}',
+    'DB_DATABASE' => '{{ item.mysql.database.0 }}',
+    'APP_ENV' => {{ "'production'" if item.git.branch == 'master' else "'staging'" }},
+    'APP_DEBUG' => 'false',
+    'APP_URL' => 'https://{{ item.subdomain | default('www') }}.{{ item.domain }}',
+{% endif %}
+{% for variable in item.env | default([]) %}
+    '{{ variable.key }}' => '{{ variable.value }}',
+{% endfor %}
+]);
+{% if item.deployer.shared_dirs is defined %}
+set('shared_dirs', [
+{% for dir_name in item.deployer.shared_dirs %}
+    '{{ dir_name }}',
+{% endfor %}
+]);
+{% endif %}
+{% if item.deployer.shared_files is defined %}
+set('shared_files', [
+{% for file_name in item.deployer.shared_files %}
+    '{{ file_name }}',
+{% endfor %}
+]);
+{% endif %}
+{% if item.deployer.writable_dirs is defined %}
+set('writable_dirs', [
+{% for dir_name in item.deployer.writable_dirs %}
+    '{{ dir_name }}',
+{% endfor %}
+]);
+{% endif %}
+
+// Custom tasks
+desc('Reload correct PHP-FPM version');
+task('reload:php-fpm', function () {
+    run('sudo /etc/init.d/php{{ item.php_version }}-fpm reload');
+});
+after('deploy:success', 'reload:php-fpm');
+{% raw %}
+desc('Execute npm run development');
+task('npm:development', function () {
+    run('cd {{release_path}} && {{bin/npm}} run development', [
+        'timeout' => 600,
+    ]);
+});
+
+desc('Execute npm run production');
+task('npm:production', function () {
+    run('cd {{release_path}} && {{bin/npm}} run production', [
+        'timeout' => 600,
+    ]);
+});
+
+// Improved composer install - run only when composer is used on project
+task('deploy:vendors', function () {
+    if (!commandExist('unzip')) {
+        warning('To speed up composer installation setup "unzip" command with PHP zip extension.');
+    }
+    if (test('[ -f {{release_path}}/composer.json ]')) {
+       run('cd {{release_path}} && {{bin/composer}} {{composer_action}} {{composer_options}} 2>&1');
+    }
+});
+{% endraw %}
+{% if item.features.npm is defined %}
+after('deploy:update_code', 'npm:install');
+// after('npm:install', 'npm:production');
+{% endif %}

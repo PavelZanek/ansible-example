@@ -1,0 +1,34 @@
+---
+- name: Include OS-specific variables
+  include_vars: "Debian.yaml"
+
+- name: Install NTP date
+  become: yes
+  package:
+    state: present
+    name: ntp
+
+- name: Ensure tzdata package is installed
+  become: yes
+  package:
+    name: "{{ ntp_tzdata_package }}"
+    state: present
+
+- name: Set timezone
+  become: yes
+  timezone:
+    name: "{{ ntp_timezone }}"
+
+- name: Generate ntp.conf file
+  become: yes
+  template:
+    src: ntp.conf.j2
+    dest: /etc/ntp.conf
+  notify: Restart NTP
+
+- name: Ensure NTP service is running and enabled
+  become: yes
+  service:
+    name: "{{ ntp_daemon }}"
+    state: started
+    enabled: true

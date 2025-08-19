@@ -1,0 +1,45 @@
+[
+  {% for item in smart_project %}
+    {% if item.git.branch %}
+    {
+        "id": "{{ item.config_name | replace('.','-') }}",
+        "execute-command": "/home/gitdeploy/deployer.sh",
+        "command-working-directory": "/home/gitdeploy",
+        "response-message": "Deploying {{ item.config_name }} ({{ item.git.branch }})",
+        "pass-arguments-to-command":
+        [
+          {
+            "source": "string",
+            "name": "{{ item.project_root }}"
+          },
+          {
+            "source": "string",
+            "name": "{{ item.git.ssh_key }}"
+          }
+        ],
+        "trigger-rule": {
+            "and": [{
+                "match": {
+                    "type": "value",
+                    "value": "{{ item.git.secret }}",
+                    "parameter": {
+                        "source": "header",
+                        "name": "X-Gitlab-Token"
+                    }
+                }
+            },
+            {
+                "match": {
+                    "type": "value",
+                    "value": "refs/heads/{{ item.git.branch }}",
+                    "parameter": {
+                        "source": "payload",
+                        "name": "ref"
+                    }
+                }
+            }]
+        },
+	},
+	{% endif %}
+  {% endfor %}
+]

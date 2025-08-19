@@ -1,0 +1,6 @@
+---
+- name: Restart NTP
+  become: yes
+  service:
+    name: "{{ ntp_daemon }}"
+    state: restarted

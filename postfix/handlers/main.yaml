@@ -1,0 +1,15 @@
+---
+- name: Reload password
+  become: yes
+  shell: "postmap /etc/postfix/smtp_sasl_passwd"
+
+- name: Reload relay
+  become: yes
+  shell: "postmap /etc/postfix/sender_relay"
+
+- name: Restart Postfix
+  become: yes
+  service:
+    state: restarted
+    name: postfix
+    enabled: true

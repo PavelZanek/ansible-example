@@ -1,0 +1,51 @@
+---
+- name: Add phpMyAdmin repository (Ubuntu)
+  become: yes
+  apt_repository:
+    repo: ppa:phpmyadmin/ppa
+  when: ansible_distribution == 'Ubuntu'
+
+- name: Ensure phpMyAdmin is installed
+  become: yes
+  package:
+    name: phpmyadmin
+    state: present
+
+- name: Symlink phpMyAdmin to tools directory
+  become: yes
+  file:
+    src: "/usr/share/phpmyadmin"
+    dest: "/var/www/tools/public/phpmyadmin"
+    state: link
+
+- name: Generate random password
+  set_fact:
+    random_pwd: "{{ lookup('password', '/dev/null chars=ascii_lowercase,ascii_uppercase,digits length=15') }}"
+
+# TODO - this expect universal, non-dedicated DB server (should be separated)
+- name: Create database users
+  mysql_user:
+    name: "pmauser"
+    host: "localhost"
+    password: "{{ random_pwd }}"
+    state: present
+    priv: "*.*:ALL"
+    append_privs: yes
+    update_password: always
+    login_unix_socket: /var/run/mysqld/mysqld.sock
+
+- name: Set PMA user to config
+  become: yes
+  lineinfile:
+    path: /etc/phpmyadmin/config-db.php
+    regexp: '\$dbuser='
+    line: "$dbuser='pmauser';"
+
+- name: Set PMA pass to config
+  become: yes
+  lineinfile:
+    path: /etc/phpmyadmin/config-db.php
+    regexp: '\$dbpass='
+    line: "$dbpass='{{ random_pwd }}';"
+
+

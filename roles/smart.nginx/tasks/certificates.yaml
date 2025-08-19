@@ -1,0 +1,92 @@
+---
+- name: Check website with SSL certificate ready
+  stat:
+    path: /etc/letsencrypt/live/{{ item.config_name }}/fullchain.pem
+  register: ssl_ok
+  with_items:
+    - "{{ smart_project }}"
+
+- name: Generate certificates via DNS Cloudflare
+  become: yes
+  shell: "certbot certonly --expand --noninteractive --dns-cloudflare --dns-cloudflare-credentials /root/.secrets/{{ item.item.ssl_auth }}.ini -d {{ item.item.domain_alias | join(',')}}"
+  when:
+    - item.item.ssl_auth is match("dns-cloudflare.*")
+  with_items:
+    - "{{ ssl_ok.results }}"
+  notify:
+    - Restart NGINX
+
+- name: Generate certificates via .well-known
+  become: yes
+  shell: "certbot certonly --expand --noninteractive --nginx -d {{ item.item.domain_alias | join(',')}}"
+  when:
+    - item.item.ssl_auth == 'web'
+  with_items:
+    - "{{ ssl_ok.results }}"
+  notify:
+    - Restart NGINX
+
+- name: Check website with SSL certificate ready
+  stat:
+    path: /etc/letsencrypt/live/{{ item.config_name }}/fullchain.pem
+  register: ssl_exists
+  with_items:
+    - "{{ smart_project }}"
+
+- name: Generate certificates for webhook via DNS Cloudflare
+  become: yes
+  shell: "certbot certonly --expand --noninteractive --dns-cloudflare --dns-cloudflare-credentials /root/.secrets/{{ smart_webhook_ssl_auth }}.ini -d {{ smart_webhook_domain }}"
+  when:
+    - smart_webhook_ssl_auth is defined
+    - smart_webhook_ssl_auth is match("dns-cloudflare.*")
+  notify:
+    - Restart NGINX
+
+- name: Generate certificates for webhook via .well-known
+  become: yes
+  shell: "certbot certonly --expand --noninteractive --nginx -d {{ smart_webhook_domain }}"
+  when:
+    - smart_webhook_ssl_auth is defined
+    - smart_webhook_ssl_auth == 'web'
+  notify:
+    - Restart NGINX
+
+- name: Generate certificates for tools via DNS Cloudflare
+  become: yes
+  shell: "certbot certonly --expand --noninteractive --dns-cloudflare --dns-cloudflare-credentials /root/.secrets/{{ smart_tools_ssl_auth }}.ini -d {{ smart_tools_domain }}"
+  when:
+    - smart_tools_ssl_auth is defined
+    - smart_tools_ssl_auth is match("dns-cloudflare.*")
+  notify:
+    - Restart NGINX
+
+- name: Generate certificates for tools via .well-known
+  become: yes
+  shell: "certbot certonly --expand --noninteractive --nginx -d {{ smart_tools_domain }}"
+  when:
+    - smart_tools_ssl_auth is defined
+    - smart_tools_ssl_auth == 'web'
+  notify:
+    - Restart NGINX
+
+- name: Enable webhook in nginx
+  become: yes
+  file:
+    src: "/etc/nginx/sites-available/webhook.conf"
+    dest: "/etc/nginx/sites-enabled/webhook.conf"
+    state: link
+  when:
+    - smart_webhook_domain is defined
+  notify:
+    - Restart NGINX
+
+- name: Enable tools in nginx
+  become: yes
+  file:
+    src: "/etc/nginx/sites-available/tools.conf"
+    dest: "/etc/nginx/sites-enabled/tools.conf"
+    state: link
+  when:
+    - smart_tools_domain is defined
+  notify:
+    - Restart NGINX

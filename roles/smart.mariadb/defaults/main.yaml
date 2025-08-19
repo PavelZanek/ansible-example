@@ -1,0 +1,3 @@
+---
+mariadb_mirror: 'mirror.vpsfree.cz'
+mariadb_version: '10.5'

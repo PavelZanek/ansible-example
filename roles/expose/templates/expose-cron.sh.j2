@@ -1,0 +1,8 @@
+#!/bin/bash
+output=$(curl -s "https://{{ smart_expose[0].subdomain }}.sharedwithexpose.com")
+
+if [ "$output" == "404 page not found" ]; then
+  echo "Exposer status: OK"
+else
+  sudo supervisorctl restart expose-{{ smart_expose[0].subdomain }}
+fi

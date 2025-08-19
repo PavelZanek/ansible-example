@@ -1,0 +1,25 @@
+---
+- name: Cron added for Laravel websites
+  become: yes
+  become_user: "{{ smart_nginx_user }}"
+  cron:
+    name: "Laravel scheduler - {{ item.config_name }}"
+    job: "cd {{ item.project_root }}/current && php{{ item.php_version }} artisan schedule:run >> /dev/null 2>&1"
+  when:
+    - item.features.cron is defined
+    - item.features.cron
+  with_items:
+    - "{{ smart_project }}"
+
+- name: Cron horizon for Laravel websites
+  become: yes
+  template:
+    src: "supervisor.conf.j2"
+    dest: "/etc/supervisor/conf.d/{{ item.config_name }}.conf"
+  when:
+    - item.features.horizon is defined
+    - item.features.horizon
+  with_items:
+    - "{{ smart_project }}"
+  notify:
+    - Reread supervisor

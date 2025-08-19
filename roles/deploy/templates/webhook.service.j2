@@ -1,0 +1,10 @@
+[Unit]
+Description=Small server for creating HTTP endpoints (hooks)
+Documentation=https://github.com/adnanh/webhook/
+
+[Service]
+ExecStart={% if ansible_architecture == 'armv7l' %}/usr{% else %}/snap/webhook/current{% endif %}/bin/webhook -hooks /etc/webhook.conf --hotreload --logfile /var/log/webhook.log
+
+[Install]
+WantedBy=multi-user.target
+

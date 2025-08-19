@@ -1,0 +1,2 @@
+dns_cloudflare_email = "info@example.com"
+dns_cloudflare_api_key = "claudflare_api_key"

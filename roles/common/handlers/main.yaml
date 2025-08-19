@@ -1,0 +1,6 @@
+---
+- name: Restart SSHd
+  service:
+    state: reloaded
+    name: sshd
+    enabled: true

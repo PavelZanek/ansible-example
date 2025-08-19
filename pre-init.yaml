@@ -1,0 +1,88 @@
+---
+- hosts: all
+  become: no
+  gather_facts: no
+
+  tasks:
+    - name: Get whole inventory hostname
+      set_fact:
+        my_host: "{{ hostvars  | map('extract', hostvars, 'inventory_hostname') | list }}"
+
+    - name: Get whole inventory IP
+      set_fact:
+        my_ip: "{{ my_ip | default([]) | union([lookup('dig', item)]) }}"
+      with_items:
+        - "{{ my_host }}"
+
+    - name: Known hosts update
+      connection: local
+      known_hosts:
+        name: "{{ item }}"
+        key: "{{ lookup('pipe', 'ssh-keyscan -t rsa ' + item ) }}"
+      with_items:
+        - "{{ my_host | union(my_ip) }}"
+
+- hosts: all
+  become: yes
+  gather_facts: yes
+
+  vars_prompt:
+    - name: "ansible_user"
+      prompt: "Please enter ansible user"
+      default: "root"
+
+    - name: "create_user"
+      prompt: "Please enter non-root user name with superuser privileges (will be created)"
+      default: "example"
+
+    - name: "key_file"
+      prompt: "Please enter filename with SSH key (without .ssh folder)"
+      default: "id_ed25519.pub"
+
+  tasks:
+    - name: Create superuser {{ create_user }}
+      user:
+        name: "{{ create_user }}"
+        groups: sudo
+        shell: /bin/bash
+
+    - name: Set authorized key for {{ create_user }}
+      authorized_key:
+        user: "{{ create_user }}"
+        state: present
+        key: "{{ lookup('file', '~/.ssh/' +  key_file ) }}"
+        exclusive: true
+
+    - name: Allow 'sudo' group to have passwordless sudo
+      lineinfile:
+        dest: /etc/sudoers
+        state: present
+        regexp: '^%sudo'
+        line: '%sudo  ALL=(ALL:ALL) NOPASSWD:ALL'
+
+    - name: Update apt repo and cache on all Debian/Ubuntu boxes
+      apt:
+        update_cache: yes
+        force_apt_get: yes
+        cache_valid_time: 3600
+
+    - name: Upgrade all packages on servers
+      apt:
+        upgrade: dist
+        force_apt_get: yes
+
+    - name: Check if a reboot is needed on all servers
+      register: reboot_required_file
+      stat:
+        path: /var/run/reboot-required
+        get_md5: no
+
+    - name: Reboot the box if kernel updated
+      reboot:
+        msg: "Reboot initiated by Ansible for kernel updates"
+        connect_timeout: 5
+        reboot_timeout: 300
+        pre_reboot_delay: 0
+        post_reboot_delay: 30
+        test_command: uptime
+      when: reboot_required_file.stat.exists

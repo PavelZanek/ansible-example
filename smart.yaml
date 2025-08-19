@@ -1,0 +1,67 @@
+---
+- hosts: all
+  become: yes
+  roles:
+    - smart.init
+    - ntp
+    - swap
+    - common
+    - postfix
+  tags:
+    - basic
+
+- hosts: tag_universal,tag_redis
+  become: yes
+  roles:
+    - redis
+  tags:
+    - redis
+
+- hosts: tag_universal,tag_database
+  become: yes
+  roles:
+    - smart.mariadb
+  tags:
+    - database
+    - smart
+
+- hosts: tag_universal,tag_webserver
+  become: yes
+  roles:
+    - composer
+    - deploy
+    - nginx
+  tags:
+    - web
+
+- hosts: tag_universal,tag_webserver
+  become: yes
+  roles:
+    - smart.deploy
+    - smart.nginx
+  tags:
+    - web
+    - smart
+
+- hosts: tag_universal,tag_webserver
+  become: yes
+  roles:
+    - tools
+
+- hosts: tag_universal,tag_webserver
+  vars:
+    backup_type: files
+  become: yes
+  roles:
+    - restic
+  tags:
+    - restic
+
+- hosts: tag_universal,tag_database
+  vars:
+    backup_type: database
+  become: yes
+  roles:
+    - restic
+  tags:
+    - restic

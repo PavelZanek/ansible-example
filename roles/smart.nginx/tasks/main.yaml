@@ -1,0 +1,12 @@
+---
+- import_tasks: dns-credentials.yaml
+  tags:
+    - setup
+
+- import_tasks: certificates.yaml
+  tags:
+    - configure
+
+- import_tasks: websites.yaml
+  tags:
+    - websites

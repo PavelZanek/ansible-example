@@ -1,0 +1,132 @@
+- name: Parse NGINX user
+  shell: "cat /etc/nginx/nginx.conf | grep ^user"
+  register: nginx_user_output
+  tags:
+    - always
+
+- name: Assign NGINX user
+  set_fact:
+     smart_nginx_user: "{{ nginx_user_output.stdout.split(' ')[-1] | replace(';','') }}"
+  tags:
+    - always
+
+- name: Add user deploy to nginx group
+  user:
+    name: gitdeploy
+    groups: "{{ smart_nginx_user }}"  # group same as user?
+    append: yes
+
+- name: Add PHP PPA repository
+  apt_repository:
+    repo: ppa:ondrej/php
+
+- name: Install PHP versions
+  become: yes
+  package:
+    state: present
+    name:
+     - php{{ item }}-fpm
+     - php{{ item }}-cli
+     - php{{ item }}-mbstring
+     - php{{ item }}-xml
+  with_items: "{{ smart_install_php_versions }}"
+  notify:
+     - Restart PHP-FPM
+
+- name: Update listen owner (Ubuntu, Debian)
+  become: yes
+  lineinfile:
+    path: /etc/php/{{ item }}/fpm/pool.d/www.conf
+    regexp: 'listen.owner ='
+    line: "listen.owner = {{ smart_nginx_user }}"
+  with_items: "{{ smart_install_php_versions }}"
+  when: ansible_os_family == 'Debian'
+  notify:
+     - Restart PHP-FPM
+
+- name: Update listen group (Ubuntu, Debian)
+  become: yes
+  lineinfile:
+    path: /etc/php/{{ item }}/fpm/pool.d/www.conf
+    regexp: 'listen.group ='
+    line: "listen.group = {{ smart_nginx_user }}"
+  with_items: "{{ smart_install_php_versions }}"
+  notify:
+     - Restart PHP-FPM
+
+- name: Correct PHP version selected for CLI
+  become: yes
+  alternatives:
+    link: /usr/bin/php
+    name: php
+    path: /usr/bin/php{{ smart_php_version }}
+
+- name: Install selected PHP plugins for all versions
+  become: yes
+  package:
+    name: "php{{ item[0] }}-{{ item[1] }}"
+    state: present
+  with_nested:
+    - "{{ smart_install_php_versions }}"
+    - "{{ basic_php_extensions }}"
+
+- name: Install custom PHP plugins for selected versions
+  become: yes
+  package:
+    name: "{{ item }}"
+    state: present
+  with_items:
+    - "{{ smart_php_extensions | default([]) }}"
+
+- name: Increase max upload size (filesize)
+  become: yes
+  lineinfile:
+    path: /etc/php/{{ item }}/fpm/php.ini
+    line: "upload_max_filesize = {{ smart_max_upload_filesize }}"
+    regexp: "^[;]*upload_max_filesize"
+  with_items: "{{ smart_install_php_versions }}"
+  notify:
+     - Restart PHP-FPM
+
+- name: Increase max upload size (POST)
+  become: yes
+  lineinfile:
+    path: /etc/php/{{ item }}/fpm/php.ini
+    line: "post_max_size = {{ smart_max_upload_filesize }}"
+    regexp: "^[;]*post_max_size"
+  with_items: "{{ smart_install_php_versions }}"
+  notify:
+     - Restart PHP-FPM
+
+- name: Install php-redis
+  package:
+    name: php-redis
+    state: present
+
+- name: Set session Redis as handler
+  become: yes
+  lineinfile:
+    path: /etc/php/{{ item }}/fpm/php.ini
+    line: "session.save_handler = redis"
+    regexp: "^[;]*session.save_handler"
+  with_items: "{{ smart_install_php_versions }}"
+  notify:
+     - Restart PHP-FPM
+
+- name: Set session save path (TCP Redis)
+  become: yes
+  lineinfile:
+    path: /etc/php/{{ item }}/fpm/php.ini
+    line: "session.save_path = tcp://127.0.0.1:6379"
+    regexp: "^[;]*session.save_path"
+  with_items: "{{ smart_install_php_versions }}"
+  notify:
+     - Restart PHP-FPM
+
+- name: Check PHP-FPM is started and enabled
+  become: yes
+  service:
+    state: started
+    name: "php{{ item }}-fpm"
+    enabled: true
+  with_items: "{{ smart_install_php_versions }}"

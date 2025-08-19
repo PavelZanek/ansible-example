@@ -1,0 +1,73 @@
+---
+- name: Copy SSH keys
+  copy:
+    src: "{{ item }}"
+    dest: "/home/gitdeploy/.ssh/{{ item }}"
+    mode: '600'
+    owner: gitdeploy
+    group: web
+  with_items:
+    "{{ smart_deploy_keys }}"
+  when:
+    - not (smart_skip_deploy_key | default(false))
+
+- name: Create project directories
+  become: yes
+  file:
+    path: "{{ item.project_root }}"
+    state: directory
+    owner: gitdeploy
+    group: web
+    mode: 0775
+  when:
+    - item.git.repo is defined
+  with_items:
+    - "{{ smart_project }}"
+  tags:
+    - gitable
+
+- name: Generate deploy script
+  template:
+    src: "{{ item.project_type }}-deploy.php.j2"
+    dest: "{{ item.project_root }}/deploy.php"
+    mode: '664'
+    owner: gitdeploy
+    group: web
+  when: item.git.repo is defined
+  with_items:
+    "{{ smart_project }}"
+
+- name: Generate webhook config
+  template:
+    src: "webhook.conf.j2"
+    dest: /etc/webhook.conf
+  notify:
+    - Restart webhook
+  tags:
+    - hook
+
+- name: Generate script alias
+  become: yes
+  become_user: "{{ ansible_user }}"
+  template:
+    src: "bash_aliases.j2"
+    dest: ~/.bash_aliases
+
+- import_tasks: laravel.yaml
+
+- name: Known hosts update for deploys
+  become: yes
+  become_user: gitdeploy
+  known_hosts:
+    name: "{{ item }}"
+    key: "{{ lookup('pipe', 'ssh-keyscan -t rsa ' + item ) }}"
+  with_items:
+    - "gitlab.com"
+    #- "bitbucket.com"
+    #- "github.com"
+
+#- name: Run deploy script for all gitable projects
+##  shell: /home/gitdeploy/deployer.sh {{ item.project_root }} {{ item.git.ssh_key }} {{ item.php_version }}
+#  when: item.git.repo is defined
+#  with_items:
+#    "{{ smart_project }}"

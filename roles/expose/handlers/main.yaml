@@ -1,0 +1,4 @@
+---
+- name: Reread supervisor
+  become: yes
+  shell: supervisorctl reread && supervisorctl update

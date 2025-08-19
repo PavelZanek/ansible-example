@@ -1,0 +1,109 @@
+---
+- name: Check if Apache service Exists
+  stat: path=/etc/smart.init.d/apache2
+  register: service_status
+
+- name: Ensure Apache is stopped and disabled
+  become: yes
+  service:
+    state: stopped
+    name: apache2
+    enabled: no
+  when: service_status.stat.exists
+
+- name: Install NGINX
+  become: yes
+  package:
+    state: present
+    name: nginx-full
+  notify:
+    - Restart NGINX
+
+- name: Ensure NGINX is started and enabled
+  become: yes
+  service:
+    state: started
+    name: nginx
+    enabled: true
+
+- name: Allow HTTP port on firewall
+  ufw:
+    rule: allow
+    port: http
+    comment: Nginx rule (HTTP)
+
+- name: Allow HTTPS port on firewall
+  ufw:
+    rule: allow
+    port: https
+    comment: Nginx rule (HTTPS)
+
+- name: Install Certbot requirements
+  become: yes
+  package:
+    name:
+      - software-properties-common
+    state: present
+
+- name: Install Certbot
+  become: yes
+  package:
+    name:
+      - python3
+      - python3-pip
+      - certbot
+    state: present
+
+- name: Update PIP to the latest version
+  become: yes
+  shell: pip3 install --upgrade pip
+
+- name: Install PIP package for Certbot
+  pip:
+    name:
+      - setuptools
+      - certbot-dns-cloudflare
+      - certbot-nginx
+      - acme
+    state: latest
+    executable: pip3
+
+- name: create directory if they don't exist
+  file:
+    path: "/root/.secrets/"
+    state: directory
+    owner: root
+    group: root
+    mode: 0700
+
+- name: Check if user is registered on Let's Encrypt
+  find:
+    patterns: meta.json
+    paths: /etc/letsencrypt/accounts
+    recurse: yes
+  register: dir_files
+
+- name: Register on Let's Encrypt and agree TOS
+  shell: "certbot register -n --agree-tos --register-unsafely-without-email" #--register-unsafely-without-email
+  when: dir_files.matched|int == 0
+
+- name: Generate Let's Encrypt configs (try certificate for random domain)
+  shell: "certbot certonly --expand --noninteractive --nginx -d example.com"
+  ignore_errors: yes
+
+- name: Upload certificates renew script
+  become: yes
+  copy:
+    src: "certificates.sh"
+    dest: "/root/certificates.sh"
+    owner: root
+    group: root
+    mode: 0755
+
+- name: Setup cron for automated renewals
+  become: yes
+  cron:
+    name: "Let's Encrypt automated renewals"
+    minute: "12"
+    hour: "4,16"
+    job: /root/certificates.sh > /dev/null 2>&1

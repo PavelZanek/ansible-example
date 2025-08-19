@@ -1,0 +1,41 @@
+function backup-files-run() {
+    ( sudo /root/restic/backup_files.sh )
+}
+function backup-files-list() {
+    ( source <(sudo cat /root/.secrets/restic_files.sh) && restic snapshots )
+}
+function backup-files-retency() {
+    ( source <(sudo cat /root/.secrets/restic_files.sh) && restic prune )
+}
+function backup-files-check() {
+    ( source <(sudo cat /root/.secrets/restic_files.sh) && restic check --read-data )
+}
+function backup-files-mount() {
+    ( sudo /root/restic/mount_backup.sh files )
+}
+function backup-database-run() {
+    ( sudo /root/restic/backup_database.sh )
+}
+function backup-database-list() {
+    ( source <(sudo cat /root/.secrets/restic_database.sh) && restic snapshots )
+}
+function backup-database-retency() {
+    ( source <(sudo cat /root/.secrets/restic_database.sh) && restic prune )
+}
+function backup-database-check() {
+    ( source <(sudo cat /root/.secrets/restic_database.sh) && restic check --read-data )
+}
+function backup-database-mount() {
+    ( sudo /root/restic/mount_backup.sh database )
+}
+function backup-restore-latest() {
+    ( sudo /root/restic/restore_latest.sh )
+}
+
+{% for item in smart_project %}
+{% if item.git is defined %}
+function deploy-{{ item.subdomain | default('www') }}.{{ item.domain }} () {
+    ( sudo /home/gitdeploy/deployer.sh {{ item.project_root }} {{ item.git.ssh_key }} {{ item.php_version }} )
+}
+{% endif %}
+{% endfor %}

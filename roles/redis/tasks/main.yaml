@@ -1,0 +1,19 @@
+---
+- name: Add Redis repository (Ubuntu)
+  become: yes
+  apt_repository:
+    repo: ppa:chris-lea/redis-server
+  when: ansible_distribution == 'Ubuntu'
+
+- name: Ensure Redis server installed
+  become: yes
+  package:
+    name: redis
+    state: present
+
+- name: Ensure Redis is enabled and started
+  become: yes
+  service:
+    name: redis-server
+    state: started
+    enabled: true

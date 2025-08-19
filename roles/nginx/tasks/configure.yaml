@@ -1,0 +1,73 @@
+---
+- name: Add sites-enabled feature
+  become: yes
+  lineinfile:
+    path: /etc/nginx/nginx.conf
+    line: '    include /etc/nginx/sites-enabled/*;'
+    regexp: 'include.+\/sites-enabled\/'
+    insertafter: include /etc/nginx/conf.d/
+  notify:
+    - Restart NGINX
+
+- name: Increase max upload size
+  become: yes
+  lineinfile:
+    path: /etc/nginx/nginx.conf
+    line: "    client_max_body_size {{ smart_max_upload_filesize }};"
+    regexp: 'client_max_body_size'
+    insertafter: /sites-enabled/
+  notify:
+    - Restart NGINX
+
+- name: Create config directories
+  become: yes
+  file:
+    path: /etc/nginx/{{ item }}
+    state: directory
+    mode: 0755
+  with_items:
+    - 'sites-available'
+    - 'sites-enabled'
+
+- name: Remove default NGINX config
+  become: yes
+  file:
+    path: /etc/nginx/{{ item }}/default
+    state: absent
+  with_items:
+    - 'sites-enabled'
+    - 'sites-available'
+  notify:
+    - Restart NGINX
+
+- name: Remove default NGINX website scripts
+  file:
+    path: /var/www/html
+    state: absent
+
+- name: Create webhook config
+  become: yes
+  template:
+    src: webhook.conf.j2
+    dest: "/etc/nginx/sites-available/webhook.conf"
+  when:
+    - smart_webhook_domain is defined
+  notify:
+    - Restart NGINX
+
+- name: Create tools config
+  become: yes
+  template:
+    src: tools.conf.j2
+    dest: "/etc/nginx/sites-available/tools.conf"
+  when:
+    - smart_tools_domain is defined
+  notify:
+    - Restart NGINX
+
+- name: Create tools directories
+  become: yes
+  file:
+    path: "{{ smart_project_root }}/tools/public"
+    state: directory
+    mode: 0755
